@@ -85,7 +85,8 @@ def interpret(comparison, plan, submission):
             "Invalid outcome submission version")
     require(submission.get("plan_sha256") == digest(plan), "Plan digest mismatch")
     require(submission.get("comparison_sha256") == digest(comparison), "Submission comparison digest mismatch")
-    require(submission.get("plan_id") == plan.get("plan_id"), "Plan ID mismatch")
+    plan_id = plan.get("plan_id") or ("plan-" + digest(plan)[:16])
+    require(submission.get("plan_id") == plan_id, "Plan ID mismatch")
     require(submission.get("reviewer") and nonempty(submission.get("reviewer")),
             "Reviewer identity required")
     require(source_ref(submission.get("review_source_url")), "Review source URL required")
@@ -160,11 +161,17 @@ def interpret(comparison, plan, submission):
             state = "no_directional_evidence"
         summary[hid] = {"state": state, "supporting_assessments": support[hid],
                         "weakening_assessments": weaken[hid], "unresolved_assessments": unresolved[hid]}
-    bayes = bayesian_update(ids, submission.get("bayesian_model"),
-                            submission.get("bayesian_evidence", []))
+    bayesian_evidence = submission.get("bayesian_evidence", [])
+    require(isinstance(bayesian_evidence, list), "Bayesian evidence must be a list")
+    descriptive_sources = seen_sources
+    bayesian_sources = [url for item in bayesian_evidence if isinstance(item, dict)
+                         for url in item.get("source_urls", [])]
+    require(not (set(bayesian_sources) & descriptive_sources),
+            "Bayesian evidence cannot reuse sources already counted in descriptive outcomes")
+    bayes = bayesian_update(ids, submission.get("bayesian_model"), bayesian_evidence)
     return {
         "schema_version": "1.0", "report_type": "performance_experiment_outcome_interpretation",
-        "record_id": comparison.get("record_id"), "plan_id": plan.get("plan_id"),
+        "record_id": comparison.get("record_id"), "plan_id": plan_id,
         "comparison_sha256": digest(comparison), "plan_sha256": digest(plan),
         "submission_sha256": digest(submission), "reviewer": submission["reviewer"],
         "measurement_outcomes": normalized, "hypothesis_evidence_summary": summary,
