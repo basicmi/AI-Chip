@@ -165,7 +165,7 @@ def interpret(comparison, plan, submission):
     require(isinstance(bayesian_evidence, list), "Bayesian evidence must be a list")
     descriptive_sources = seen_sources
     bayesian_sources = [url for item in bayesian_evidence if isinstance(item, dict)
-                         for url in item.get("source_urls", [])]
+                         for url in (item.get("source_urls", []) + ([item.get("calibration_source_url")] if item.get("calibration_source_url") else []))]
     require(not (set(bayesian_sources) & descriptive_sources),
             "Bayesian evidence cannot reuse sources already counted in descriptive outcomes")
     bayes = bayesian_update(ids, submission.get("bayesian_model"), bayesian_evidence)
