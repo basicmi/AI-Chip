@@ -38,7 +38,7 @@ def bayesian_update(hypothesis_ids, model, observations):
         require(nonempty(evidence_id) and evidence_id not in seen_evidence,
                 "Bayesian evidence IDs must be unique")
         require(nonempty(group) and group not in seen_groups,
-                "Bayesian evidence groups must be unique; correlated evidence cannot be multiplied")
+                "Bayesian independence_group values must be unique; correlated evidence cannot be multiplied")
         require(isinstance(likelihoods, dict) and set(likelihoods) == set(hypothesis_ids),
                 "Likelihoods must cover every hypothesis exactly")
         require(source_ref(item.get("calibration_source_url")),
@@ -99,7 +99,7 @@ def interpret(comparison, plan, submission):
             "Plan measurement IDs required")
     outcomes = submission.get("measurement_outcomes")
     require(isinstance(outcomes, list) and outcomes, "Measurement outcomes required")
-    seen_measurements, seen_evidence, seen_sources = set(), set(), set()
+    seen_measurements, seen_evidence, seen_sources = set(), set(), {submission["review_source_url"]}
     support = {hid: 0 for hid in ids}
     weaken = {hid: 0 for hid in ids}
     unresolved = {hid: 0 for hid in ids}
