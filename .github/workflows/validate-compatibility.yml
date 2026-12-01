@@ -115,6 +115,7 @@ jobs:
           python3 -m unittest discover -s tests -p "test_performance_hypothesis_comparison.py"
           python3 -m unittest discover -s tests -p "test_discriminating_experiment_plan.py"
           python3 -m unittest discover -s tests -p "test_performance_outcome_interpretation.py"
+          python3 -m unittest discover -s tests -p "test_cross_experiment_performance_evidence_graph.py"
           python3 -m unittest discover -s tests -p "test_gpu_execution_efficiency.py"
           python3 -m unittest discover -s tests -p "test_runtime_hardware_alignment.py"
           python3 -m unittest discover -s tests -p "test_runtime_phase_decomposition.py"
