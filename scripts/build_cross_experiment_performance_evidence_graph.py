@@ -179,7 +179,7 @@ def build_graph(dataset):
             status = "divergent_direction_requires_context_review"
         experiment_key, context_key, intervention, mechanism, metric, role = key
         cross_experiment.append({
-            "comparison_id": "cross-" + digest(*key)[:20],
+            "comparison_id": "cross-" + digest(list(key))[:20],
             "experiment_key": experiment_key, "context_key": context_key,
             "intervention_key": intervention, "mechanism_key": mechanism,
             "metric_key": metric, "causal_role": role,
