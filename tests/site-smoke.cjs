@@ -2120,8 +2120,14 @@ const { chromium } = require("playwright");
     guardrails:["Synthetic fixture; not real evidence."]
   };
   await uploadJson("[data-prw-graph]","graph.json",graphFixture);
+  await page.waitForFunction(() => {
+    const content = document.querySelector("[data-prw-graph-content]");
+    const state = document.querySelector("[data-prw-status]");
+    return content && !content.hidden || (state && state.classList.contains("is-error"));
+  });
   if (await page.locator("[data-prw-graph-content]").isHidden()) {
-    throw new Error("Research Workbench did not render a valid evidence graph");
+    throw new Error("Research Workbench did not render a valid evidence graph: " +
+      await page.locator("[data-prw-status]").textContent());
   }
   if (!(await page.locator("[data-prw-comparisons]").textContent()).includes("collective-wait")) {
     throw new Error("Research Workbench did not render graph comparison details");
