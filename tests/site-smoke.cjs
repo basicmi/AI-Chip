@@ -38,7 +38,7 @@ const { chromium } = require("playwright");
     }
   };
 
-  const routes = ["/", "/directory/", "/products/", "/software-ecosystem/", "/compatibility/", "/workloads/", "/model-support/", "/evidence-review/", "/database-integration/", "/product-integration/", "/benchmark-integration/", "/intelligence-operations/", "/benchmarks/", "/results/", "/concurrency/", "/coverage/", "/performance/", "/recipe-review/", "/cross-benchmark/", "/diagnosis/", "/performance-evidence/"];
+  const routes = ["/", "/directory/", "/products/", "/software-ecosystem/", "/compatibility/", "/workloads/", "/model-support/", "/evidence-review/", "/database-integration/", "/product-integration/", "/benchmark-integration/", "/intelligence-operations/", "/benchmarks/", "/results/", "/concurrency/", "/coverage/", "/performance/", "/recipe-review/", "/cross-benchmark/", "/diagnosis/", "/performance-evidence/", "/research-workbench/"];
   for (const route of routes) {
     const response = await page.goto(base + route, { waitUntil: "networkidle" });
     if (!response || !response.ok()) throw new Error("Route failed: " + route);
@@ -2079,6 +2079,83 @@ const { chromium } = require("playwright");
   await page.locator("[data-ew-reset]").click();
   if (!(await page.locator("[data-ew-search]").isDisabled())) {
     throw new Error("Evidence Workbench reset did not clear controls");
+  }
+
+  // Performance Research Workbench: local workflow checklist, graph validation, filtering and Markdown export.
+  await page.goto(base + "/research-workbench/", { waitUntil: "networkidle" });
+  if ((await page.locator("[data-prw-progress-label]").textContent()).trim() !== "0 / 6") {
+    throw new Error("Research Workbench checklist did not initialize");
+  }
+  await page.locator("[data-prw-check='diagnosis']").check();
+  if ((await page.locator("[data-prw-progress-label]").textContent()).trim() !== "1 / 6") {
+    throw new Error("Research Workbench checklist progress did not update");
+  }
+  const graphFixture = {
+    schema_version:"1.0", report_type:"cross_experiment_performance_evidence_graph",
+    dataset_sha256:"fixture-hash",
+    cases:[
+      {case_id:"case-a",evidence_ids:["ev-a"]},
+      {case_id:"case-b",evidence_ids:["ev-b"]}
+    ],
+    nodes:[
+      {id:"case:case-a",type:"experiment_case"},
+      {id:"case:case-b",type:"experiment_case"},
+      {id:"evidence:ev-a",type:"reviewed_experiment_evidence"},
+      {id:"evidence:ev-b",type:"reviewed_experiment_evidence"}
+    ],
+    edges:[
+      {from:"case:case-a",to:"evidence:ev-a",relation:"contains_evidence"},
+      {from:"case:case-b",to:"evidence:ev-b",relation:"contains_evidence"}
+    ],
+    cross_experiment_comparisons:[{
+      comparison_id:"cross-fixture",experiment_key:"decode-test",context_key:"model-x:tp8",
+      intervention_key:"tp4-to-tp8",mechanism_key:"collective-wait",metric_key:"median-tpot",
+      causal_role:"mediator",case_ids:["case-a","case-b"],evidence_ids:["ev-a","ev-b"],
+      directions:["improved"],status:"directional_pattern_candidate",
+      review_status:"requires_human_review",independent_replication_established:false,
+      warning:"Synthetic fixture only."
+    }],
+    summary:{case_count:2,evidence_count:2,cross_experiment_comparison_count:1,
+      causal_relationships_verified:0,independent_replications_verified:0},
+    guardrails:["Synthetic fixture; not real evidence."]
+  };
+  await uploadJson("[data-prw-graph]","graph.json",graphFixture);
+  await page.waitForFunction(() => {
+    const content = document.querySelector("[data-prw-graph-content]");
+    const state = document.querySelector("[data-prw-status]");
+    return content && !content.hidden || (state && state.classList.contains("is-error"));
+  });
+  if (await page.locator("[data-prw-graph-content]").isHidden()) {
+    throw new Error("Research Workbench did not render a valid evidence graph: " +
+      await page.locator("[data-prw-status]").textContent());
+  }
+  if (!(await page.locator("[data-prw-comparisons]").textContent()).includes("collective-wait")) {
+    throw new Error("Research Workbench did not render graph comparison details");
+  }
+  await page.locator("[data-prw-search]").fill("median-tpot");
+  if ((await page.locator("[data-prw-count]").textContent()).trim() !== "1 / 1 comparisons") {
+    throw new Error("Research Workbench graph search failed");
+  }
+  await page.locator("[data-prw-filter]").selectOption("divergent_direction_requires_context_review");
+  if (!(await page.locator("[data-prw-comparisons]").textContent()).includes("No comparisons match")) {
+    throw new Error("Research Workbench status filter failed");
+  }
+  await page.locator("[data-prw-question]").fill("Why does TPOT change?");
+  const [researchDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("[data-prw-export]").click()
+  ]);
+  if (researchDownload.suggestedFilename() !== "performance-research-summary.md") {
+    throw new Error("Research Workbench exported an unexpected report name");
+  }
+  await page.locator("[data-prw-reset]").click();
+  if ((await page.locator("[data-prw-progress-label]").textContent()).trim() !== "0 / 6") {
+    throw new Error("Research Workbench checklist reset failed");
+  }
+  const invalidGraph = {...graphFixture, summary:{...graphFixture.summary, causal_relationships_verified:1}};
+  await uploadJson("[data-prw-graph]","invalid-graph.json",invalidGraph);
+  if (!(await page.locator("[data-prw-status]").textContent()).includes("guardrails are inconsistent")) {
+    throw new Error("Research Workbench accepted an unsupported causal verification claim");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
