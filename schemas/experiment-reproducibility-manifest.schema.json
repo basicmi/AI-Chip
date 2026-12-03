@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://basicmi.github.io/AI-Chip/schemas/experiment-reproducibility-manifest.schema.json",
+  "title": "AI Chip Experiment Reproducibility Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "manifest_type", "generated_at", "experiment_id", "project", "source_revision", "environment", "workload", "protocol", "execution", "artifacts", "limitations", "manifest_sha256"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "manifest_type": {"const": "ai_chip_experiment_reproducibility_manifest"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "experiment_id": {"type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]+$"},
+    "project": {"type": "object", "required": ["name", "repository"], "properties": {"name": {"type": "string", "minLength": 1}, "repository": {"type": "string", "minLength": 1}}, "additionalProperties": true},
+    "source_revision": {"type": "object", "required": ["commit_sha", "dirty_worktree"], "properties": {"commit_sha": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"}, "dirty_worktree": {"type": "boolean"}, "patch_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}, "additionalProperties": true},
+    "environment": {"type": "object", "required": ["hardware", "software"], "properties": {
+      "hardware": {"type": "object", "required": ["vendor", "accelerator_model", "accelerator_count", "topology"], "properties": {"vendor": {"type": "string", "minLength": 1}, "accelerator_model": {"type": "string", "minLength": 1}, "accelerator_count": {"type": "integer", "minimum": 1}, "topology": {}}, "additionalProperties": true},
+      "software": {"type": "object", "required": ["os", "driver", "framework"], "properties": {"os": {"type": "string", "minLength": 1}, "driver": {"type": "string", "minLength": 1}, "framework": {"type": "string", "minLength": 1}}, "additionalProperties": true}
+    }, "additionalProperties": true},
+    "workload": {"type": "object", "required": ["model", "benchmark", "precision"], "properties": {"model": {"type": "string", "minLength": 1}, "benchmark": {"type": "string", "minLength": 1}, "precision": {"type": "string", "minLength": 1}}, "additionalProperties": true},
+    "protocol": {"type": "object", "required": ["primary_metric", "intervention", "fixed_context"], "properties": {
+      "primary_metric": {"type": "string", "minLength": 1},
+      "intervention": {"type": "object", "required": ["parameter", "baseline_value", "treatment_value"], "properties": {"parameter": {"type": "string", "minLength": 1}, "baseline_value": {}, "treatment_value": {}}, "additionalProperties": true},
+      "fixed_context": {"type": "object"}
+    }, "additionalProperties": true},
+    "execution": {"type": "object", "required": ["status", "runs"], "properties": {
+      "status": {"enum": ["not_run", "completed", "partial", "failed", "timeout", "invalid"]},
+      "started_at": {"type": ["string", "null"], "format": "date-time"},
+      "finished_at": {"type": ["string", "null"], "format": "date-time"},
+      "runs": {"type": "array", "items": {"type": "object", "required": ["run_id", "condition", "status"], "properties": {"run_id": {"type": "string", "minLength": 1}, "condition": {"enum": ["baseline", "treatment", "control", "other"]}, "status": {"enum": ["valid", "failed", "invalid", "timeout", "skipped"]}, "started_at": {"type": ["string", "null"], "format": "date-time"}, "finished_at": {"type": ["string", "null"], "format": "date-time"}, "reason": {"type": "string"}}, "additionalProperties": true}}
+    }, "additionalProperties": true},
+    "artifacts": {"type": "array", "items": {"type": "object", "required": ["path", "kind", "size_bytes", "sha256"], "properties": {"path": {"type": "string", "minLength": 1}, "kind": {"enum": ["raw_trace", "profiler_capture", "telemetry", "benchmark_output", "configuration", "log", "source_snapshot", "container_image", "other"]}, "source_url": {"type": "string", "format": "uri"}, "size_bytes": {"type": "integer", "minimum": 0}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}, "additionalProperties": true}},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "manifest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  }
+}
