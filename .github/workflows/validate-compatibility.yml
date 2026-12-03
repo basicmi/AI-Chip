@@ -107,6 +107,8 @@ jobs:
           python3 -m unittest discover -s tests -p "test_hardware_metric_derivation.py"
           python3 -m unittest discover -s tests -p "test_hardware_performance_diagnosis.py"
           python3 -m unittest discover -s tests -p "test_performance_experiment_plan.py"
+          python3 -m unittest discover -s tests -p "test_experiment_manifest.py"
+          python3 -m json.tool schemas/experiment-reproducibility-manifest.schema.json > /dev/null
           python3 -m unittest discover -s tests -p "test_performance_evidence_review.py"
           python3 -m unittest discover -s tests -p "test_performance_review_ledger.py"
           python3 -m unittest discover -s tests -p "test_performance_knowledge_extraction.py"
@@ -184,6 +186,7 @@ jobs:
           test -s _site/research-workbench/index.html
           test -s _site/assets/js/performance-research-workbench.js
           test -s _site/assets/css/performance-research-workbench.css
+          test -s _site/schemas/experiment-reproducibility-manifest.schema.json
           test -s _site/assets/js/performance-evidence-workbench.js
           test -s _site/assets/css/performance-evidence-workbench.css
           test -s _site/assets/js/performance-diagnosis.js
