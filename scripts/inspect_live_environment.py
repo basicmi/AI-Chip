@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -66,6 +67,10 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     git_head = probe(["git", "-C", str(repo_root), "rev-parse", "HEAD"])
     git_status = probe(["git", "-C", str(repo_root), "status", "--porcelain", "--untracked-files=no"])
     git_diff = probe(["git", "-C", str(repo_root), "diff", "HEAD", "--binary"])
+    network = probe(["ip", "-j", "-s", "link"])
+    rdma = probe(["rdma", "link", "show"])
+    ib = probe(["ibstat"])
+    clock = probe(["chronyc", "tracking"])
     driver_versions = sorted({x["driver_version"] for x in gpus if x["driver_version"]})
     models = sorted({x["name"] for x in gpus if x["name"]})
     try:
@@ -74,7 +79,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
         numa_nodes = []
     try:
         meminfo = Path("/proc/meminfo").read_text(encoding="ascii")
-        match = re.search(r"^MemTotal:\\s+(\\d+)\\s+kB", meminfo, re.M)
+        match = re.search(r"^MemTotal:\s+(\d+)\s+kB", meminfo, re.M)
         memory_kib = int(match.group(1)) if match else None
     except OSError:
         memory_kib = None
@@ -83,8 +88,9 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     tracked_patch_sha = hashlib.sha256(diff_bytes).hexdigest() if dirty and git_diff.get("returncode") == 0 else None
     torch = package_version("torch")
     nccl = package_version("nvidia-nccl-cu12") or package_version("nvidia-nccl-cu11")
-    nvcc_release = re.search(r"release\\s+([0-9.]+)", nvcc.get("stdout", ""))
+    nvcc_release = re.search(r"release\s+([0-9.]+)", nvcc.get("stdout", ""))
     return {
+        "node_id": socket.gethostname(),
         "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
                  "kernel": platform.release(), "architecture": platform.machine(),
                  "cpu_model": platform.processor() or None, "logical_cpu_count": os.cpu_count(),
@@ -94,6 +100,14 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
                 "driver_versions": driver_versions,
                 "topology_raw": topo.get("stdout") if topo.get("returncode") == 0 else None,
                 "topology_probe_available": topo.get("returncode") == 0},
+        "network": {"interfaces_json": network.get("stdout") if network.get("returncode") == 0 else None,
+                    "rdma_link_raw": rdma.get("stdout") if rdma.get("returncode") == 0 else None,
+                    "ibstat_raw": ib.get("stdout") if ib.get("returncode") == 0 else None,
+                    "ip_probe_available": network.get("returncode") == 0,
+                    "rdma_probe_available": rdma.get("returncode") == 0,
+                    "ibstat_probe_available": ib.get("returncode") == 0},
+        "clock_sync": {"chrony_tracking_raw": clock.get("stdout") if clock.get("returncode") == 0 else None,
+                       "chrony_probe_available": clock.get("returncode") == 0},
         "software": {"python": platform.python_version(), "torch": torch, "nccl_package": nccl,
                      "nvcc_available": nvcc.get("returncode") == 0,
                      "nvcc_release": nvcc_release.group(1) if nvcc_release else None,
@@ -105,6 +119,10 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
         "probe_diagnostics": {"nvidia_smi": gpu.get("stderr", "")[:1000],
                               "nvidia_topology": topo.get("stderr", "")[:1000],
                               "nvcc": nvcc.get("stderr", "")[:1000],
+                              "network": network.get("stderr", "")[:1000],
+                              "rdma": rdma.get("stderr", "")[:1000],
+                              "ibstat": ib.get("stderr", "")[:1000],
+                              "clock": clock.get("stderr", "")[:1000],
                               "git": git_head.get("stderr", "")[:1000]}
     }
 
@@ -162,12 +180,13 @@ def compare_declared(manifest, observed):
             ]}
 
 
-def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-release")):
+def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-release"), node_id=None):
     validate_manifest(manifest)
     observed = collect_environment(repo_root, probe, os_release_path)
     comparison = compare_declared(manifest, observed)
     report = {"schema_version": "1.0", "report_type": "live_environment_inspection",
               "experiment_id": manifest["experiment_id"], "manifest_sha256": manifest["manifest_sha256"],
+              "node_id": node_id or os.environ.get("AI_CHIP_NODE_ID") or socket.gethostname(),
               "collected_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
               "observed": observed, "comparison": comparison,
               "execution_authorized": False, "hardware_modified": False}
@@ -179,11 +198,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--node-id", help="Stable operator-assigned cluster node ID")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     require(args.output.resolve() not in (args.manifest.resolve(),), "Output must not overwrite manifest")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    report = inspect(manifest, args.repo.resolve())
+    report = inspect(manifest, args.repo.resolve(), node_id=args.node_id)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + chr(10))
