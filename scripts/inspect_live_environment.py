@@ -90,7 +90,8 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     nccl = package_version("nvidia-nccl-cu12") or package_version("nvidia-nccl-cu11")
     nvcc_release = re.search(r"release\s+([0-9.]+)", nvcc.get("stdout", ""))
     return {
-        "node_id": socket.gethostname(),\n        "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
+        "node_id": socket.gethostname(),
+        "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
                  "kernel": platform.release(), "architecture": platform.machine(),
                  "cpu_model": platform.processor() or None, "logical_cpu_count": os.cpu_count(),
                  "memory_total_kib": memory_kib, "numa_nodes": numa_nodes},
@@ -172,7 +173,8 @@ def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-
     observed = collect_environment(repo_root, probe, os_release_path)
     comparison = compare_declared(manifest, observed)
     report = {"schema_version": "1.0", "report_type": "live_environment_inspection",
-              "experiment_id": manifest["experiment_id"], "manifest_sha256": manifest["manifest_sha256"],\n              "node_id": node_id or os.environ.get("AI_CHIP_NODE_ID") or socket.gethostname(),
+              "experiment_id": manifest["experiment_id"], "manifest_sha256": manifest["manifest_sha256"],
+              "node_id": node_id or os.environ.get("AI_CHIP_NODE_ID") or socket.gethostname(),
               "collected_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
               "observed": observed, "comparison": comparison,
               "execution_authorized": False, "hardware_modified": False}
