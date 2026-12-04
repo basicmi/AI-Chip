@@ -29,7 +29,7 @@ class LiveEnvironmentInspectorTests(unittest.TestCase):
 
     def probe(self, argv, timeout=5):
         key = argv[0]
-        if key == "nvidia-smi" and argv[1] == "--query-gpu,index,uuid,name,pci.bus_id,memory.total,driver_version,pstate,clocks.gr,clocks.mem,power.limit":
+        if key == "nvidia-smi" and argv[1] == "--query-gpu=index,uuid,name,pci.bus_id,memory.total,driver_version,pstate,clocks.gr,clocks.mem,power.limit":
             return {"available": True, "returncode": 0, "stdout": GPU, "stderr": ""}
         if key == "nvidia-smi":
             return {"available": True, "returncode": 0, "stdout": "GPU0 GPU1\n", "stderr": ""}
