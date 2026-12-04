@@ -79,7 +79,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
         numa_nodes = []
     try:
         meminfo = Path("/proc/meminfo").read_text(encoding="ascii")
-        match = re.search(r"^MemTotal:\\s+(\\d+)\\s+kB", meminfo, re.M)
+        match = re.search(r"^MemTotal:\s+(\d+)\s+kB", meminfo, re.M)
         memory_kib = int(match.group(1)) if match else None
     except OSError:
         memory_kib = None
@@ -88,7 +88,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     tracked_patch_sha = hashlib.sha256(diff_bytes).hexdigest() if dirty and git_diff.get("returncode") == 0 else None
     torch = package_version("torch")
     nccl = package_version("nvidia-nccl-cu12") or package_version("nvidia-nccl-cu11")
-    nvcc_release = re.search(r"release\\s+([0-9.]+)", nvcc.get("stdout", ""))
+    nvcc_release = re.search(r"release\s+([0-9.]+)", nvcc.get("stdout", ""))
     return {
         "node_id": socket.gethostname(),\n        "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
                  "kernel": platform.release(), "architecture": platform.machine(),
