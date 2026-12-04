@@ -167,12 +167,12 @@ def compare_declared(manifest, observed):
             ]}
 
 
-def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-release")):
+def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-release"), node_id=None):
     validate_manifest(manifest)
     observed = collect_environment(repo_root, probe, os_release_path)
     comparison = compare_declared(manifest, observed)
     report = {"schema_version": "1.0", "report_type": "live_environment_inspection",
-              "experiment_id": manifest["experiment_id"], "manifest_sha256": manifest["manifest_sha256"],
+              "experiment_id": manifest["experiment_id"], "manifest_sha256": manifest["manifest_sha256"],\n              "node_id": node_id or os.environ.get("AI_CHIP_NODE_ID") or socket.gethostname(),
               "collected_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
               "observed": observed, "comparison": comparison,
               "execution_authorized": False, "hardware_modified": False}
@@ -183,12 +183,12 @@ def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--repo", type=Path, default=Path.cwd())\n    parser.add_argument("--node-id", help="Stable operator-assigned cluster node ID")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     require(args.output.resolve() not in (args.manifest.resolve(),), "Output must not overwrite manifest")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    report = inspect(manifest, args.repo.resolve())
+    report = inspect(manifest, args.repo.resolve(), node_id=args.node_id)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + chr(10))
