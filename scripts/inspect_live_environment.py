@@ -102,7 +102,8 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
                 "topology_probe_available": topo.get("returncode") == 0},
         "network": {"interfaces_json": network.get("stdout") if network.get("returncode") == 0 else None,
                     "rdma_link_raw": rdma.get("stdout") if rdma.get("returncode") == 0 else None,
-                    "ibstat_raw": ib.get("stdout") if ib.get("returncode") == 0 else None,\n                    "ip_probe_available": network.get("returncode") == 0,
+                    "ibstat_raw": ib.get("stdout") if ib.get("returncode") == 0 else None,
+                    "ip_probe_available": network.get("returncode") == 0,
                     "rdma_probe_available": rdma.get("returncode") == 0,
                     "ibstat_probe_available": ib.get("returncode") == 0},
         "clock_sync": {"chrony_tracking_raw": clock.get("stdout") if clock.get("returncode") == 0 else None,
@@ -117,7 +118,11 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
                        "untracked_files_checked": False},
         "probe_diagnostics": {"nvidia_smi": gpu.get("stderr", "")[:1000],
                               "nvidia_topology": topo.get("stderr", "")[:1000],
-                              "nvcc": nvcc.get("stderr", "")[:1000],\n                              "network": network.get("stderr", "")[:1000],\n                              "rdma": rdma.get("stderr", "")[:1000],\n                              "ibstat": ib.get("stderr", "")[:1000],\n                              "clock": clock.get("stderr", "")[:1000],
+                              "nvcc": nvcc.get("stderr", "")[:1000],
+                              "network": network.get("stderr", "")[:1000],
+                              "rdma": rdma.get("stderr", "")[:1000],
+                              "ibstat": ib.get("stderr", "")[:1000],
+                              "clock": clock.get("stderr", "")[:1000],
                               "git": git_head.get("stderr", "")[:1000]}
     }
 
@@ -192,7 +197,8 @@ def inspect(manifest, repo_root, probe=run_probe, os_release_path=Path("/etc/os-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--repo", type=Path, default=Path.cwd())\n    parser.add_argument("--node-id", help="Stable operator-assigned cluster node ID")
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--node-id", help="Stable operator-assigned cluster node ID")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     require(args.output.resolve() not in (args.manifest.resolve(),), "Output must not overwrite manifest")
