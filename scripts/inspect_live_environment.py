@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -66,6 +67,10 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     git_head = probe(["git", "-C", str(repo_root), "rev-parse", "HEAD"])
     git_status = probe(["git", "-C", str(repo_root), "status", "--porcelain", "--untracked-files=no"])
     git_diff = probe(["git", "-C", str(repo_root), "diff", "HEAD", "--binary"])
+    network = probe(["ip", "-j", "-s", "link"])
+    rdma = probe(["rdma", "link", "show"])
+    ib = probe(["ibstat"])
+    clock = probe(["chronyc", "tracking"])
     driver_versions = sorted({x["driver_version"] for x in gpus if x["driver_version"]})
     models = sorted({x["name"] for x in gpus if x["name"]})
     try:
@@ -85,7 +90,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
     nccl = package_version("nvidia-nccl-cu12") or package_version("nvidia-nccl-cu11")
     nvcc_release = re.search(r"release\\s+([0-9.]+)", nvcc.get("stdout", ""))
     return {
-        "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
+        "node_id": socket.gethostname(),\n        "host": {"os": os_release.get("PRETTY_NAME") or platform.platform(),
                  "kernel": platform.release(), "architecture": platform.machine(),
                  "cpu_model": platform.processor() or None, "logical_cpu_count": os.cpu_count(),
                  "memory_total_kib": memory_kib, "numa_nodes": numa_nodes},
@@ -93,7 +98,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
                 "devices": gpus, "device_count": len(gpus), "models": models,
                 "driver_versions": driver_versions,
                 "topology_raw": topo.get("stdout") if topo.get("returncode") == 0 else None,
-                "topology_probe_available": topo.get("returncode") == 0},
+                "topology_probe_available": topo.get("returncode") == 0},\n        "network": {"interfaces_json": network.get("stdout") if network.get("returncode") == 0 else None,\n                    "rdma_link_raw": rdma.get("stdout") if rdma.get("returncode") == 0 else None,\n                    "ibstat_raw": ib.get("stdout") if ib.get("returncode") == 0 else None,\n                    "ip_probe_available": network.get("returncode") == 0,\n                    "rdma_probe_available": rdma.get("returncode") == 0,\n                    "ibstat_probe_available": ib.get("returncode") == 0},\n        "clock_sync": {"chrony_tracking_raw": clock.get("stdout") if clock.get("returncode") == 0 else None,\n                       "chrony_probe_available": clock.get("returncode") == 0},
         "software": {"python": platform.python_version(), "torch": torch, "nccl_package": nccl,
                      "nvcc_available": nvcc.get("returncode") == 0,
                      "nvcc_release": nvcc_release.group(1) if nvcc_release else None,
@@ -104,7 +109,7 @@ def collect_environment(repo_root, probe=run_probe, os_release_path=Path("/etc/o
                        "untracked_files_checked": False},
         "probe_diagnostics": {"nvidia_smi": gpu.get("stderr", "")[:1000],
                               "nvidia_topology": topo.get("stderr", "")[:1000],
-                              "nvcc": nvcc.get("stderr", "")[:1000],
+                              "nvcc": nvcc.get("stderr", "")[:1000],\n                              "network": network.get("stderr", "")[:1000],\n                              "rdma": rdma.get("stderr", "")[:1000],\n                              "ibstat": ib.get("stderr", "")[:1000],\n                              "clock": clock.get("stderr", "")[:1000],
                               "git": git_head.get("stderr", "")[:1000]}
     }
 
