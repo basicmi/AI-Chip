@@ -2154,8 +2154,13 @@ const { chromium } = require("playwright");
   }
   const invalidGraph = {...graphFixture, summary:{...graphFixture.summary, causal_relationships_verified:1}};
   await uploadJson("[data-prw-graph]","invalid-graph.json",invalidGraph);
+  await page.waitForFunction(() => {
+    const state = document.querySelector("[data-prw-status]");
+    return state && state.classList.contains("is-error");
+  });
   if (!(await page.locator("[data-prw-status]").textContent()).includes("guardrails are inconsistent")) {
-    throw new Error("Research Workbench accepted an unsupported causal verification claim");
+    throw new Error("Research Workbench accepted an unsupported causal verification claim: " +
+      await page.locator("[data-prw-status]").textContent());
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
