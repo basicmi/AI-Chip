@@ -81,6 +81,26 @@ class ReproductionPreflightTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "argv arrays"):
             prepare(a, b, c, self.root, self.root)
 
+    def test_live_environment_mismatch_blocks_preflight(self):
+        a, b, c = self.inputs()
+        report = {"schema_version":"1.0","report_type":"live_environment_inspection",
+                  "manifest_sha256":b["manifest_sha256"],
+                  "comparison":{"counts":{"mismatch":1,"unknown":0,"not_comparable":0}}}
+        from build_experiment_manifest import digest
+        report["report_sha256"] = digest(report)
+        result = prepare(a, b, c, self.root, self.root, report)
+        self.assertIn("live_environment_mismatch_detected", result["blockers"])
+
+    def test_live_environment_report_must_bind_to_target_manifest(self):
+        a, b, c = self.inputs()
+        report = {"schema_version":"1.0","report_type":"live_environment_inspection",
+                  "manifest_sha256":"wrong",
+                  "comparison":{"counts":{"mismatch":0,"unknown":0,"not_comparable":0}}}
+        from build_experiment_manifest import digest
+        report["report_sha256"] = digest(report)
+        with self.assertRaisesRegex(ValueError, "not bound to target"):
+            prepare(a, b, c, self.root, self.root, report)
+
     def test_invalid_timeout_and_repetitions(self):
         for key, value in (("timeout_seconds", 0), ("repetitions_per_condition", True)):
             a, b, c = self.inputs()
