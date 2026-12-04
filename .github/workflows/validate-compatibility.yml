@@ -112,6 +112,7 @@ jobs:
           python3 -m unittest discover -s tests -p "test_experiment_environment_drift.py"
           python3 -m unittest discover -s tests -p "test_reproduction_preflight.py"
           python3 -m unittest discover -s tests -p "test_live_environment_inspector.py"
+          python3 -m unittest discover -s tests -p "test_live_environment_inspector.py"
           python3 -m json.tool schemas/experiment-reproducibility-manifest.schema.json > /dev/null
           python3 -m unittest discover -s tests -p "test_performance_evidence_review.py"
           python3 -m unittest discover -s tests -p "test_performance_review_ledger.py"
