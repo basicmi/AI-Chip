@@ -8,7 +8,7 @@ from build_experiment_manifest import validate_manifest, require, digest, nonemp
 from compare_experiment_environment import compare
 
 
-def prepare(reference, target, config, reference_root, target_root):
+def prepare(reference, target, config, reference_root, target_root, environment_report=None):
     validate_manifest(reference, reference_root, verify_artifacts=True)
     validate_manifest(target, target_root, verify_artifacts=True)
     require(isinstance(config, dict) and config.get("schema_version") == "1.0",
@@ -37,6 +37,22 @@ def prepare(reference, target, config, reference_root, target_root):
                 "Commands must be nonempty argv arrays")
     require(commands["baseline"] != commands["treatment"], "Distinct condition commands required")
     drift = compare(reference, target)
+    live_comparison = None
+    live_report_sha256 = None
+    if environment_report is not None:
+        require(isinstance(environment_report, dict)
+                and environment_report.get("schema_version") == "1.0"
+                and environment_report.get("report_type") == "live_environment_inspection",
+                "Unsupported live environment inspection report")
+        live_report_sha256 = environment_report.get("report_sha256")
+        live_payload = {key: value for key, value in environment_report.items() if key != "report_sha256"}
+        require(isinstance(live_report_sha256, str) and digest(live_payload) == live_report_sha256,
+                "Live environment report SHA-256 mismatch")
+        require(environment_report.get("manifest_sha256") == target["manifest_sha256"],
+                "Live environment report is not bound to target manifest")
+        live_comparison = environment_report.get("comparison")
+        require(isinstance(live_comparison, dict) and isinstance(live_comparison.get("counts"), dict),
+                "Live environment report comparison is incomplete")
     blockers = []
     if drift["counts"]["unexpected_drift"]:
         blockers.append("unexpected_declared_environment_drift")
@@ -53,6 +69,12 @@ def prepare(reference, target, config, reference_root, target_root):
         blockers.append("reference_contains_nonvalid_runs")
     if reference["source_revision"]["dirty_worktree"] or target["source_revision"]["dirty_worktree"]:
         blockers.append("dirty_worktree_requires_separate_review")
+    if live_comparison is not None:
+        live_counts = live_comparison["counts"]
+        if live_counts.get("mismatch", 0):
+            blockers.append("live_environment_mismatch_detected")
+        if live_counts.get("unknown", 0) or live_counts.get("not_comparable", 0):
+            blockers.append("live_environment_evidence_incomplete")
     # Always require actual runtime inspection and command review, even if declarations match.
     pending = ["live_hardware_software_inspection", "command_protocol_alignment",
                "capture_configuration_review", "explicit_execution_approval"]
@@ -65,6 +87,8 @@ def prepare(reference, target, config, reference_root, target_root):
         "target_experiment_id": target["experiment_id"],
         "reference_manifest_sha256": reference["manifest_sha256"],
         "target_manifest_sha256": target["manifest_sha256"],
+        "live_environment_report_sha256": live_report_sha256,
+        "live_environment_comparison": live_comparison,
         "configuration_sha256": digest(config), "reviewer_declared": config["reviewer"],
         "purpose": config["purpose"], "environment_comparison": drift,
         "artifact_bytes_verified": True, "live_environment_verified": False,
@@ -89,12 +113,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("reference", "target", "config", "output"):
         p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument("--environment-report", type=Path)
     args = p.parse_args()
     require(args.output.resolve() not in {args.reference.resolve(), args.target.resolve(), args.config.resolve()},
             "Output must not overwrite inputs")
     ref, target, config = [json.loads(path.read_text(encoding="utf-8"))
                            for path in (args.reference, args.target, args.config)]
-    result = prepare(ref, target, config, args.reference.resolve().parent, args.target.resolve().parent)
+    env_report = json.loads(args.environment_report.read_text(encoding="utf-8")) if args.environment_report else None
+    result = prepare(ref, target, config, args.reference.resolve().parent, args.target.resolve().parent, env_report)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + chr(10))
